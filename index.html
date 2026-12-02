@@ -1243,6 +1243,8 @@ html.tab-layout #frame>main>section:not(#homeView){flex-shrink:0;padding-top:12p
 
 <style>
 .market-free{display:none!important}
+.card.direct-reveal .card-body{animation:quiet-card-in .24s ease-out backwards!important}
+@keyframes quiet-card-in{from{opacity:.35;transform:translateY(10px)}to{opacity:1;transform:none}}
 #marketView{padding-left:0!important;padding-right:0!important}
 #marketView .market-grid{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:8px!important}
 #marketView .market-grid .offer{min-width:0;padding:7px 4px 6px!important;gap:4px!important;border-radius:13px!important}
@@ -11773,7 +11775,7 @@ function endCeremony(){
 }
 function cardCenter(){const r=card.getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2,r];}
 const ctaRow=document.querySelector('.cta-row');
-const REVEAL_DONE=[650,650,650,4700,7000];
+const REVEAL_DONE=[650,650,650,650,7000];
 function ceremony(person){
   const tier=person.tier,colors=TIER_COLORS[tier],at=(ms,run)=>revealTimers.push(setTimeout(run,ms));
   at(REVEAL_DONE[tier],()=>{ctaRow.classList.remove('waiting');if(!revealQueue.length)checkTrophies();});
@@ -11781,10 +11783,11 @@ function ceremony(person){
     cardStage.classList.remove('stack-pending');
     cardStage.classList.add('lit');
     card.classList.remove('hold');
-    card.classList.add('reveal-'+(tier<=2?0:tier));
+    card.classList.add('reveal-'+(tier<=3?0:tier));if(tier<=3)card.classList.add('direct-reveal');
   };
   const big=Math.max(innerWidth,innerHeight);
   if(tier===0){present();sfx('reveal',0);return;}
+  if(tier<=3){present();sfx('reveal',tier);return;}
   if(tier===1){
     present();sfx('reveal',1);
     return;
@@ -12048,10 +12051,10 @@ function renderPerson(p,source,animate=false){
   const origin=safe(p.nation||p.place)+(p.era?' · '+p.era:'');
   const role=p.role?' · '+safe(p.role):'';
   const grade=RARITIES[p.tier].key;
-  cardStage.className='card-stage '+(p.tier<=2?'N':grade)+(reveal?'':' lit');
+  cardStage.className='card-stage '+(p.tier<=3?'N':grade)+(reveal?'':' lit');
   card.className=`card rarity-frame ${grade}${reveal?' hold':''}`;
   renderCardStack(source==='home'&&revealTotal>1?revealTotal:0,reveal);
-  card.innerHTML=`<div class="card-body">${[1,2,3].map(z=>`<i class="edge" style="--z:-${z}px"></i>`).join('')}${reveal&&p.tier>2?'<div class="card-back" aria-hidden="true"></div>':''}<div class="card-inner">${reveal&&p.tier===4?'<div class="foil-skin" aria-hidden="true"><i></i></div>':''}${p.tier===3?`<div class="twinkles" aria-hidden="true">${'<i></i>'.repeat(11)}</div>`:''}${p.tier===4?`<div class="ur-motes" aria-hidden="true">${UR_MOTES}</div>`:''}<div class="portrait"><canvas width="672" height="352" aria-hidden="true"></canvas><div class="portrait-meta">${serial(p)}</div></div>
+  card.innerHTML=`<div class="card-body">${[1,2,3].map(z=>`<i class="edge" style="--z:-${z}px"></i>`).join('')}${reveal&&p.tier>3?'<div class="card-back" aria-hidden="true"></div>':''}<div class="card-inner">${reveal&&p.tier===4?'<div class="foil-skin" aria-hidden="true"><i></i></div>':''}${p.tier===4?`<div class="ur-motes" aria-hidden="true">${UR_MOTES}</div>`:''}<div class="portrait"><canvas width="672" height="352" aria-hidden="true"></canvas><div class="portrait-meta">${serial(p)}</div></div>
     <div class="record"><div class="record-content"><div class="name-row"><span class="rarity name-grade ${grade}">${grade}</span><h2 id="personName" tabindex="-1">${safe(nameOf(p))}</h2><span class="card-score" aria-label="${p.score} 分">${p.score}</span></div><p class="origin">${birthLabel(p)}出生 · ${origin}<br>${calendar(p.year)} · ${p.female?'女':'男'}${role}</p>
     <dl class="life"><div><dt>抽到时</dt><dd>${formatAge(p.age)}</dd></div><div><dt>还能活</dt><dd>${lifeKnown?ageApprox+formatRemaining(p.remaining):'—'}</dd></div><div class="life-span ${lifeTier?'rare-life '+lifeRarity:''}"><dt><button type="button" class="life-rank-trigger" data-life-rank aria-label="一生寿命，查看寿命排名">一生寿命${badge(lifeTier)}</button></dt><dd>${lifeKnown?ageApprox+formatAge(p.life):'未详'}</dd></div></dl>
     ${lifeKnown?`<div class="life-line ${lifeTier?lifeRarity:''}" role="progressbar" aria-label="已度过的寿命" aria-valuenow="${Math.round(100*p.age/p.life)}"><i style="width:${(100*p.age/p.life).toFixed(2)}%"></i></div>`: ''}
