@@ -11781,7 +11781,7 @@ function ceremony(person){
     cardStage.classList.remove('stack-pending');
     cardStage.classList.add('lit');
     card.classList.remove('hold');
-    card.classList.add('reveal-'+tier);
+    card.classList.add('reveal-'+(tier<=2?0:tier));
   };
   const big=Math.max(innerWidth,innerHeight);
   if(tier===0){present();sfx('reveal',0);return;}
@@ -12048,7 +12048,7 @@ function renderPerson(p,source,animate=false){
   const origin=safe(p.nation||p.place)+(p.era?' · '+p.era:'');
   const role=p.role?' · '+safe(p.role):'';
   const grade=RARITIES[p.tier].key;
-  cardStage.className='card-stage '+grade+(reveal?'':' lit');
+  cardStage.className='card-stage '+(p.tier<=2?'N':grade)+(reveal?'':' lit');
   card.className=`card rarity-frame ${grade}${reveal?' hold':''}`;
   renderCardStack(source==='home'&&revealTotal>1?revealTotal:0,reveal);
   card.innerHTML=`<div class="card-body">${[1,2,3].map(z=>`<i class="edge" style="--z:-${z}px"></i>`).join('')}${reveal&&p.tier>2?'<div class="card-back" aria-hidden="true"></div>':''}<div class="card-inner">${reveal&&p.tier===4?'<div class="foil-skin" aria-hidden="true"><i></i></div>':''}${p.tier===3?`<div class="twinkles" aria-hidden="true">${'<i></i>'.repeat(11)}</div>`:''}${p.tier===4?`<div class="ur-motes" aria-hidden="true">${UR_MOTES}</div>`:''}<div class="portrait"><canvas width="672" height="352" aria-hidden="true"></canvas><div class="portrait-meta">${serial(p)}</div></div>
