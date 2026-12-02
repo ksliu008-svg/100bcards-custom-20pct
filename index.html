@@ -1244,6 +1244,7 @@ html.tab-layout #frame>main>section:not(#homeView){flex-shrink:0;padding-top:12p
 <style>
 .market-free{display:none!important}
 .rarity.class16{color:#2d2740;background:linear-gradient(135deg,#fff0b8,#c7e5ff 30%,#d8c5ff 62%,#ffd3e8);box-shadow:inset 0 1px 0 #ffffffcc,inset 0 -1px 0 #4c426866}
+.tier-filter{flex-wrap:wrap}
 .rarity-frame.class16{--stock:#b7a5d9;--stock2:#65558d;--slab:linear-gradient(145deg,#fff2c8,#cddff8 40%,#dfc9f5 72%,#ffd9e9);--edge:#f0e8ff;--edge2:#7562a0}
 .card.class16 .record{background:linear-gradient(160deg,#fff9df,#e7e1f8 48%,#f6e4f1)}
 .card.class16 .card-inner:after{background:linear-gradient(112deg,transparent 30%,#fff6c9a8 42%,#c2e3ff96 50%,#e2c8ff8c 58%,transparent 68%) no-repeat;background-size:260% 100%;animation:holo-slide 2.8s linear infinite}
@@ -12000,9 +12001,12 @@ const stage=byId('stage'),pouch=byId('pouch'),card=byId('personCard'),cardStage=
 let screen='home',viewed=null,resultSource='home',binderReturn=null,opening=false,binderFilter=false,binderTier=null,binderPage=0,returnFocus=null;
 const BINDER_PAGE=20;
 const tierFilter=byId('tierFilter'),tierOfKey=new Map();
-tierFilter.innerHTML=RARITIES.map((rarity,tier)=>`<button type="button" class="rarity ${rarity.key}" data-tier="${tier}" aria-pressed="false">${rarity.key}</button>`).join('');
+tierFilter.innerHTML=RARITIES.map((rarity,tier)=>`<button type="button" class="rarity ${rarity.key}" data-tier="${tier}" aria-pressed="false">${rarity.key}</button>`).join('')+'<button type="button" class="rarity class16" data-tier="class16" aria-pressed="false">16班</button>';
 function keyTier(key){
-  if(!tierOfKey.has(key))tierOfKey.set(key,loadCollectedPerson(key).tier);
+  if(!tierOfKey.has(key)){
+    const person=loadCollectedPerson(key);
+    tierOfKey.set(key,isClass16Card(person)?'class16':person.tier);
+  }
   return tierOfKey.get(key);
 }
 const savedPending=()=>save.pending?applyWish(loadPerson(save.pending.cards[0]),save.pending.wishId):null;
@@ -12740,9 +12744,9 @@ function renderBinder(){
   const list=byId('binderList');
   const favored=new Set(save.favorites);
   let keys=binderFilter?save.keys.filter(key=>favored.has(key)):save.keys;
-  if(binderTier!==null)keys=keys.filter(key=>keyTier(key)===binderTier);
+  if(binderTier!==null)keys=keys.filter(key=>String(keyTier(key))===String(binderTier));
   tierFilter.classList.toggle('active',binderTier!==null);
-  tierFilter.querySelectorAll('button').forEach(button=>button.setAttribute('aria-pressed',String(Number(button.dataset.tier)===binderTier)));
+  tierFilter.querySelectorAll('button').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.tier)===String(binderTier ?? '')));
   byId('allTab').setAttribute('aria-pressed',String(!binderFilter));
   byId('favoritesTab').setAttribute('aria-pressed',String(binderFilter));
   updateBinderCount();
@@ -12757,7 +12761,7 @@ function renderBinder(){
   list.innerHTML=people.map((p,i)=>{
     const key=personKey(p),active=favored.has(key);
     const label=active?'取消收藏':'收藏档案';
-    return `<article class="binder-card rarity-frame ${RARITIES[p.tier].key}" style="--i:${Math.min(i,12)}">
+    return `<article class="binder-card rarity-frame ${isClass16Card(p)?'class16':RARITIES[p.tier].key}" style="--i:${Math.min(i,12)}">
       <button type="button" class="binder-open" data-person="${key}">
         <span class="thumb"><canvas width="336" height="176" aria-hidden="true"></canvas></span>
         <span class="binder-meta"><strong>${safe(nameOf(p))}</strong><small>${safe(p.place)} · ${Math.floor(p.age/12)||p.age}${p.age>=12?'岁':'个月'}</small></span>
@@ -12946,8 +12950,8 @@ byId('favoritesTab').addEventListener('click',()=>{sfx('tick');binderFilter=true
 tierFilter.addEventListener('click',event=>{
   const button=event.target.closest('[data-tier]');
   if(!button)return;
-  const tier=Number(button.dataset.tier);
-  sfx('tick');binderTier=binderTier===tier?null:tier;binderPage=0;renderBinder();
+  const tier=button.dataset.tier;
+  sfx('tick');binderTier=String(binderTier)===tier?null:tier;binderPage=0;renderBinder();
 });
 byId('binderPager').addEventListener('click',event=>{const b=event.target.closest('[data-page]');if(!b||b.disabled)return;sfx('tick');binderPage+=Number(b.dataset.page);renderBinder();mainViewport.scrollTop=0;tabScroll.binder=0;});
 byId('binderList').addEventListener('click',event=>{
