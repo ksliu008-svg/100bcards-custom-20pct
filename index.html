@@ -1243,11 +1243,14 @@ html.tab-layout #frame>main>section:not(#homeView){flex-shrink:0;padding-top:12p
 
 <style>
 .market-free{display:none!important}
-.rarity.sleeping{color:#2d2740;background:linear-gradient(135deg,#eeeaf7,#c5bed9 52%,#e3dcef);box-shadow:inset 0 1px 0 #ffffffaa,inset 0 -1px 0 #4c426866}
-.rarity-frame.sleeping{--stock:#9b90b7;--stock2:#5f557d;--slab:linear-gradient(145deg,#d9d2e8,#a79cbe);--edge:#c9c0dc;--edge2:#6f638e}
-.card.sleeping .record{background:linear-gradient(160deg,#f5f1fb,#ddd5eb 55%,#eee8f6)}
-.card-stage.sleeping .aura{opacity:.2;animation:none}
-.card-stage.sleeping .pool{opacity:0}
+.rarity.class16{color:#2d2740;background:linear-gradient(135deg,#fff0b8,#c7e5ff 30%,#d8c5ff 62%,#ffd3e8);box-shadow:inset 0 1px 0 #ffffffcc,inset 0 -1px 0 #4c426866}
+.rarity-frame.class16{--stock:#b7a5d9;--stock2:#65558d;--slab:linear-gradient(145deg,#fff2c8,#cddff8 40%,#dfc9f5 72%,#ffd9e9);--edge:#f0e8ff;--edge2:#7562a0}
+.card.class16 .record{background:linear-gradient(160deg,#fff9df,#e7e1f8 48%,#f6e4f1)}
+.card.class16 .card-inner:after{background:linear-gradient(112deg,transparent 30%,#fff6c9a8 42%,#c2e3ff96 50%,#e2c8ff8c 58%,transparent 68%) no-repeat;background-size:260% 100%;animation:holo-slide 2.8s linear infinite}
+.card-stage.class16 .aura{opacity:.68;animation:aura 2.8s ease-in-out infinite}
+.card-stage.class16 .rays{background:repeating-conic-gradient(from var(--spin),#ffe7a0 0 5deg,transparent 5deg 13deg,#b9d8ff 13deg 18deg,transparent 18deg 26deg,#dfc0ff 26deg 31deg,transparent 31deg 39deg);animation:rays-in 1s ease-out both,spin 18s linear infinite}
+.ur-splash.class16.go b{animation-duration:1.8s!important;background:linear-gradient(110deg,#ffbf4d,#8fd6ff,#c895ff,#ff9ec7,#ffbf4d);-webkit-background-clip:text;background-clip:text;color:transparent}
+.ur-splash.ur.fast.go b{animation-duration:.72s!important}
 .card.direct-reveal .card-body{animation:quiet-card-in .24s ease-out backwards!important}
 @keyframes quiet-card-in{from{opacity:.35;transform:translateY(10px)}to{opacity:1;transform:none}}
 #marketView{padding-left:0!important;padding-right:0!important}
@@ -6492,6 +6495,8 @@ const CHIANG_ROLES=[[1906,'学生'],[1911,'军人'],[1924,'军校校长'],[1926,
 const WU_ZETIAN_ROLES=[[637,'才人'],[649,'尼姑'],[652,'昭仪'],[655,'皇后'],[684,'皇太后'],[690,'皇帝']];
 const LIU_KUI_SHEN_ID=98765432101;
 const LIANG_BO_RUI_ID=98765432102;
+const CLASS16_IDS=new Set([LIU_KUI_SHEN_ID,LIANG_BO_RUI_ID]);
+const isClass16Card=person=>!!person&&(person.class16===true||CLASS16_IDS.has(person.id));
 const LIU_TALENT_NAMES=[
   '算术','几何','逻辑推理','数量直觉','抽象思维','数字记忆','心算','数据分析','测量','建模',
   '写作','诗歌','讲故事','词汇量','语法感','口才','长期记忆','想象力','审美力','书法','创意联想','文献整理'
@@ -6522,7 +6527,7 @@ function liuKuiShenCard(identity){
     i:ABILITY_INDEX_BY_NAME.get(name),rank:0,tier:4,fromAge:0
   })).filter(tag=>Number.isInteger(tag.i));
   return {
-    ...identity,id:LIU_KUI_SHEN_ID,name:'刘奎伸',female:false,
+    ...identity,id:LIU_KUI_SHEN_ID,class16:true,name:'刘奎伸',female:false,
     birth:1996,month:0,birthMonth:1996*12,maxAge:life,life,
     nation:'中国',place:'',profile:identity.profile??'chinaModern',
     historical:null,era:'现代',year:2026,age,remaining:life-age,
@@ -6539,7 +6544,7 @@ function liangBoRuiCard(identity){
     i:ABILITY_INDEX_BY_NAME.get(name),rank:0,tier:4,fromAge:0
   })).filter(tag=>Number.isInteger(tag.i));
   return {
-    ...identity,id:LIANG_BO_RUI_ID,name:'梁博瑞',female:false,
+    ...identity,id:LIANG_BO_RUI_ID,class16:true,name:'梁博瑞',female:false,
     birth:1996,month:0,birthMonth:1996*12,maxAge:life,life,
     nation:'中国',place:'',profile:identity.profile??'chinaModern',
     historical:null,era:'现代',year:2026,age,remaining:life-age,
@@ -6576,9 +6581,20 @@ const SPECIAL_PEOPLE={
   4469487301:{name:'唐纳多·约翰·特朗朴',latin:'Donuld Jon Trumpp',female:false,age:840,life:96*12,role:'交换货物的行商',attr:[96,118,104,176,74,142],tags:[['口才',4],['说服力',4],['感染力',3],['交易',3],['协商',3],['营造',3],['好胜心',3],['胆量',2],['抗压力',2]]},
 };
 for(const sp of Object.values(SPECIAL_PEOPLE))if(sp.latin)NAME_LATIN.set(sp.name,sp.latin);
+for(const id of Object.keys(SPECIAL_PEOPLE))CLASS16_IDS.add(Number(id));
+function drawClass16ForTier(tier,owned){
+  if(tier!==0&&tier!==4)return null;
+  for(const id of CLASS16_IDS){
+    for(let attempt=0;attempt<6;attempt++){
+      const person=drawSnapshot(identityOf(id));
+      if(person.tier===tier&&!owned?.has(personKey(person)))return person;
+    }
+  }
+  return null;
+}
 function identityOf(id){
   const base=baseIdentityOf(id),sp=SPECIAL_PEOPLE[id];
-  return sp?{...base,...(sp.name?{name:sp.name}:{}),...(sp.female!==undefined?{female:sp.female}:{}),life:sp.life,maxAge:sp.life}:base;
+  return sp?{...base,class16:true,...(sp.name?{name:sp.name}:{}),...(sp.female!==undefined?{female:sp.female}:{}),life:sp.life,maxAge:sp.life}:base;
 }
 function specialSnapshot(p){
   const sp=SPECIAL_PEOPLE[p.id];if(!sp)return p;
@@ -9113,6 +9129,8 @@ function drawFamousPack(kind,rng=Math.random){
   const {ur,regular}=FAMOUS_PACK_POOLS.get(kind);
   const allowed=kind.shelf==='gold'?[3,4]:[1,2,3,4];
   const tier=fortuneTier(allowed,rng);
+  const class16=drawClass16ForTier(tier);
+  if(class16&&rng()<.2)return class16;
   let pool=tier===4?ur:famousPackPool([tier],kind.groups);
   if(!pool.length)pool=famousPackPool(kind.shelf==='gold'?[3,4]:[1,2,3,4],kind.groups);
   // Choose a person first, then an age from that person's eligible age ranges.
@@ -9269,6 +9287,8 @@ function drawGifted(tier,group,owned){
   return null;
 }
 function drawTierCandidate(tier,group,owned){
+  const class16=drawClass16ForTier(tier,owned);
+  if(class16&&Math.random()<.2)return class16;
   if(tier>=2||tier===1&&group!==undefined&&Math.random()<.7)return drawGifted(tier,group,owned);
   const id=drawTierId(tier);
   if(retiredHistoricalIds.has(id))return null;
@@ -11841,18 +11861,46 @@ function endCeremony(){
 }
 function cardCenter(){const r=card.getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2,r];}
 const ctaRow=document.querySelector('.cta-row');
-const REVEAL_DONE=[650,650,650,650,7000];
+const REVEAL_DONE=[650,650,650,650,1000];
 function ceremony(person){
   const tier=person.tier,colors=TIER_COLORS[tier],at=(ms,run)=>revealTimers.push(setTimeout(run,ms));
-  at(REVEAL_DONE[tier],()=>{ctaRow.classList.remove('waiting');if(!revealQueue.length)checkTrophies();});
+  const revealDone=isClass16Card(person)?3800:tier===4?1000:REVEAL_DONE[tier];
+  at(revealDone,()=>{ctaRow.classList.remove('waiting');if(!revealQueue.length)checkTrophies();});
   const present=()=>{
     cardStage.classList.remove('stack-pending');
     cardStage.classList.add('lit');
     card.classList.remove('hold');
-    card.classList.add('reveal-'+(tier<=3?0:tier));if(tier<=3)card.classList.add('direct-reveal');
+    card.classList.add('reveal-'+((isClass16Card(person)||tier<=3)?0:tier));if(isClass16Card(person)||tier<=3)card.classList.add('direct-reveal');
   };
   const big=Math.max(innerWidth,innerHeight);
+  if(isClass16Card(person)){
+    const show=urSplash.querySelector('b');show.textContent='16班';
+    urSplash.className='ur-splash class16';void urSplash.offsetWidth;at(220,()=>urSplash.classList.add('go'));
+    dimTo(.78);sfx('urIntro');
+    const colors16=['#ffe9a1','#a6dcff','#d3b6ff','#ffb9d4','#ffe9a1'];
+    rays.classList.remove('go');void rays.offsetWidth;rays.classList.add('go');
+    band(colors16,{duration:2.4,thick:1.15,amp:25,alpha:.72});
+    band(colors16.slice().reverse(),{duration:2.6,thick:.55,amp:16,alpha:.42,delay:.25});
+    bubble(innerWidth/2,innerHeight+10,50,{colors:colors16,spreadX:innerWidth*.58,size:[4,15],rise:[120,300],life:[2,3.6],window:2});
+    for(const delay of [0,600,1200])at(delay+350,()=>{beat.classList.remove('go');void beat.offsetWidth;beat.classList.add('go');ripples(innerWidth/2,innerHeight*.44,[colors16[Math.floor(delay/600)]],1,big*.42,.9,0);});
+    at(1550,()=>{present();sfx('reveal',4);});
+    at(1650,()=>{const [x,y,r]=cardCenter();ripples(x,y,colors16,5,big*.9,1.9,.3);floatDots(x,y,4,70,r.width*1.2);});
+    at(3600,()=>{dimTo(0);rays.classList.remove('go');});
+    return;
+  }
   if(tier===0){present();sfx('reveal',0);return;}
+  if(tier===4){
+    const show=urSplash.querySelector('b');show.textContent='UR';
+    urSplash.className='ur-splash ur fast';void urSplash.offsetWidth;at(80,()=>urSplash.classList.add('go'));
+    dimTo(.55);sfx('urIntro');
+    const holo=['#e8437f','#f08a2c','#e8c22a','#2fc08c','#3b82f6','#8b5cf6','#e8437f'];
+    band(holo,{duration:.62,thick:1.1,amp:22,alpha:.72});
+    bubble(innerWidth/2,innerHeight+10,30,{colors:holo,spreadX:innerWidth*.5,size:[3,11],rise:[90,220],life:[.6,1.1],window:.7});
+    at(160,()=>{present();sfx('reveal',4);});
+    at(470,()=>{const [x,y,r]=cardCenter();ripples(x,y,holo,4,big*.78,1.25,.24);floatDots(x,y,4,38,r.width*.95);});
+    at(900,()=>{dimTo(0);urSplash.classList.remove('go');});
+    return;
+  }
   if(tier<=3){present();sfx('reveal',tier);return;}
   if(tier===1){
     present();sfx('reveal',1);
@@ -11943,7 +11991,7 @@ function birthLabel(p){
 }
 const badge=tier=>tier?`<span class="rarity ${RARITIES[tier].key}">${RARITIES[tier].key}</span>`:'';
 function cardGrade({tier,score,id},key=''){
-  const sleeping=id===LIANG_BO_RUI_ID,grade=sleeping?'sleeping':RARITIES[tier].key,gradeText=sleeping?'睡着的':grade;
+  const class16=isClass16Card({id}),grade=class16?'class16':RARITIES[tier].key,gradeText=class16?'16班':grade;
   return `<button type="button" class="rarity card-grade ${grade}" data-score-rank="${key}" aria-label="${gradeText} ${score}，查看卡片排名">${gradeText}<strong>${score}</strong></button>`;
 }
 const serial=p=>`<span class="serial">NO. ${String(p.id).padStart(11,'0')}</span>`;
@@ -12116,8 +12164,8 @@ function renderPerson(p,source,animate=false){
   const ageApprox='';
   const origin=safe(p.nation||p.place)+(p.era?' · '+p.era:'');
   const role=p.role?' · '+safe(p.role):'';
-  const gradeClass=p.id===LIANG_BO_RUI_ID?'sleeping':RARITIES[p.tier].key,gradeText=p.id===LIANG_BO_RUI_ID?'睡着的':gradeClass;
-  cardStage.className='card-stage '+(p.id===LIANG_BO_RUI_ID?'sleeping':p.tier<=3?'N':gradeClass)+(reveal?'':' lit');
+  const class16=isClass16Card(p),gradeClass=class16?'class16':RARITIES[p.tier].key,gradeText=class16?'16班':gradeClass;
+  cardStage.className='card-stage '+(class16?'class16':p.tier<=3?'N':gradeClass)+(reveal?'':' lit');
   card.className=`card rarity-frame ${gradeClass}${reveal?' hold':''}`;
   renderCardStack(source==='home'&&revealTotal>1?revealTotal:0,reveal);
   card.innerHTML=`<div class="card-body">${[1,2,3].map(z=>`<i class="edge" style="--z:-${z}px"></i>`).join('')}${reveal&&p.tier>3?'<div class="card-back" aria-hidden="true"></div>':''}<div class="card-inner">${reveal&&p.tier===4?'<div class="foil-skin" aria-hidden="true"><i></i></div>':''}${p.tier===4?`<div class="ur-motes" aria-hidden="true">${UR_MOTES}</div>`:''}<div class="portrait"><canvas width="672" height="352" aria-hidden="true"></canvas><div class="portrait-meta">${serial(p)}</div></div>
@@ -12217,6 +12265,8 @@ function filterAges(f,identity,many){
 function drawFiltered(kind,weights,lv,keepUR){
   const f=kind.filter,owned=ownedHistoricalStages(save.keys),fits=p=>!f.test||f.test(p),tries=f.test||f.age?9000:60000;
   for(let tier=rollCardTier(weights);tier>=0;tier--){
+    const class16=drawClass16ForTier(tier,owned);
+    if(class16&&Math.random()<.2)return class16;
     if(tier===4||tier===3&&Math.random()<.05){ // famous people who fit the pack
       const pool=HISTORICAL_ROWS.filter(row=>f.countries?f.countries.includes(row[11]):filterAccepts({...f,profiles:null,places:null},identityOf(row[0])));
       for(let n=0;n<40&&pool.length;n++){
@@ -13281,7 +13331,7 @@ function giftPicture(person,code,displayName=tr(nameOf(person))){
   g.textAlign='center';g.textBaseline='middle';
   g.shadowColor=light?'#00000055':'transparent';g.shadowBlur=light?6:0;g.shadowOffsetY=light?2:0;
   g.fillStyle=light?'#ffffff':'#231c3a';g.font=`800 40px ${F}`;g.fillText(displayName,GIFT_W/2,358,500);
-  g.font=`900 30px ${F}`;g.fillText(`${person.id===LIANG_BO_RUI_ID?'睡着的':RARITIES[tier].key} · ${person.score}`,GIFT_W/2,408);
+  g.font=`900 30px ${F}`;g.fillText(`${isClass16Card(person)?'16班':RARITIES[tier].key} · ${person.score}`,GIFT_W/2,408);
   g.shadowColor='transparent';g.shadowBlur=0;g.shadowOffsetY=0;
   // the mark: a dark frame, then bits (dark = 1)
   const {x,y,cell,n}=MARK,size=cell*n;
