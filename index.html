@@ -1243,6 +1243,11 @@ html.tab-layout #frame>main>section:not(#homeView){flex-shrink:0;padding-top:12p
 
 <style>
 .market-free{display:none!important}
+.rarity.sleeping{color:#2d2740;background:linear-gradient(135deg,#eeeaf7,#c5bed9 52%,#e3dcef);box-shadow:inset 0 1px 0 #ffffffaa,inset 0 -1px 0 #4c426866}
+.rarity-frame.sleeping{--stock:#9b90b7;--stock2:#5f557d;--slab:linear-gradient(145deg,#d9d2e8,#a79cbe);--edge:#c9c0dc;--edge2:#6f638e}
+.card.sleeping .record{background:linear-gradient(160deg,#f5f1fb,#ddd5eb 55%,#eee8f6)}
+.card-stage.sleeping .aura{opacity:.2;animation:none}
+.card-stage.sleeping .pool{opacity:0}
 .card.direct-reveal .card-body{animation:quiet-card-in .24s ease-out backwards!important}
 @keyframes quiet-card-in{from{opacity:.35;transform:translateY(10px)}to{opacity:1;transform:none}}
 #marketView{padding-left:0!important;padding-right:0!important}
@@ -6486,10 +6491,28 @@ function baseIdentityOf(id){
 const CHIANG_ROLES=[[1906,'学生'],[1911,'军人'],[1924,'军校校长'],[1926,'统帅'],[1928,'国民政府主席'],[1937,'统帅'],[1943,'国民政府主席'],[1948,'总统']];
 const WU_ZETIAN_ROLES=[[637,'才人'],[649,'尼姑'],[652,'昭仪'],[655,'皇后'],[684,'皇太后'],[690,'皇帝']];
 const LIU_KUI_SHEN_ID=98765432101;
+const LIANG_BO_RUI_ID=98765432102;
 const LIU_TALENT_NAMES=[
   '算术','几何','逻辑推理','数量直觉','抽象思维','数字记忆','心算','数据分析','测量','建模',
   '写作','诗歌','讲故事','词汇量','语法感','口才','长期记忆','想象力','审美力','书法','创意联想','文献整理'
 ];
+const LIANG_BAD_TALENT_NAMES=[
+  ['冲动','没想清楚就先行动。','争吵、冒险、仓促决定'],
+  ['拖延','总把事情留到最后一刻。','误期、堆积任务'],
+  ['粗心','经常遗漏细节和重要步骤。','抄写、计算、收尾工作'],
+  ['急躁','很难耐心等待或听完别人说话。','排队、合作、长期学习'],
+  ['嫉妒','容易因别人的成功而不安。','竞争、合作、朋友关系'],
+  ['固执','即使证据充分也不愿改变想法。','讨论、纠错、团队决策'],
+  ['逃避','遇到困难时倾向于躲开问题。','冲突处理、责任承担'],
+  ['悲观','总先看到事情最坏的一面。','考试、求职、人际交往'],
+  ['懒散','缺少开始行动和持续投入的意愿。','工作、锻炼、日常整理'],
+  ['傲慢','容易高估自己并轻视别人。','协作、请教、接受批评']
+].map(([name,description,examples],index)=>{
+  const id=ABILITIES.length;
+  ABILITIES.push({seed:9000+index,name,description,examples,minAge:Infinity,since:Infinity,until:-Infinity});
+  ABILITY_INDEX_BY_NAME.set(name,id);
+  return name;
+});
 function liuKuiShenCard(identity){
   const age=30*12,life=120*12;
   const attributes=ATTRIBUTES.map(({name})=>({
@@ -6507,8 +6530,26 @@ function liuKuiShenCard(identity){
     wishKind:'famous',wishId:0,attributes,tags,x:0,score:999,tier:4,art:'modern'
   };
 }
+function liangBoRuiCard(identity){
+  const age=30*12,life=120*12;
+  const attributes=ATTRIBUTES.map(({name})=>({
+    name,rank:0,scoreRank:0,score:0,tier:0,basis:'梁博瑞特殊卡',source:null
+  }));
+  const tags=LIANG_BAD_TALENT_NAMES.map(name=>({
+    i:ABILITY_INDEX_BY_NAME.get(name),rank:0,tier:4,fromAge:0
+  })).filter(tag=>Number.isInteger(tag.i));
+  return {
+    ...identity,id:LIANG_BO_RUI_ID,name:'梁博瑞',female:false,
+    birth:1996,month:0,birthMonth:1996*12,maxAge:life,life,
+    nation:'中国',place:'',profile:identity.profile??'chinaModern',
+    historical:null,era:'现代',year:2026,age,remaining:life-age,
+    role:'普通人',wish:'希望今天能顺利度过',
+    wishKind:'ordinary',wishId:0,attributes,tags,x:0,score:0,tier:0,art:'modern'
+  };
+}
 function snapshot(identity,age){
   if(identity?.id===LIU_KUI_SHEN_ID)return liuKuiShenCard(identity);
+  if(identity?.id===LIANG_BO_RUI_ID)return liangBoRuiCard(identity);
   const {id,birth,month,profile,life}=identity;
   const year=birth+Math.floor((month+age)/12);
   const historical=identity.historical;
@@ -6529,6 +6570,7 @@ function snapshot(identity,age){
 // A few hand-made cards: fixed age, rarity UR, chosen talents. Two of them are prehistoric people with oddly familiar names.
 const SPECIAL_PEOPLE={
   [98765432101]:{name:'刘奎伸',female:false,age:30*12,life:120*12,role:'数学家、文学家'},
+  [98765432102]:{name:'梁博瑞',female:false,age:30*12,life:120*12,role:'普通人'},
   11451419198:{age:288,life:61*12,role:'说书人',attr:[88,96,118,152,128,92],tags:[['讲故事',4],['舞蹈',4],['歌唱',3],['运动模仿',3],['感染力',3],['口音模仿',2],['情绪感知',2],['幽默感',2]]},
   1635859085:{name:'埃伦·里福·马斯可',latin:'Elun Reef Musko',female:false,age:480,life:83*12,role:'制石人',attr:[72,166,58,171,62,124],tags:[['好奇心',4],['创意联想',4],['胆量',3],['毅力',3],['投掷准度',3],['制器',3],['抽象思维',2],['好胜心',2],['工作记忆',2]]},
   4469487301:{name:'唐纳多·约翰·特朗朴',latin:'Donuld Jon Trumpp',female:false,age:840,life:96*12,role:'交换货物的行商',attr:[96,118,104,176,74,142],tags:[['口才',4],['说服力',4],['感染力',3],['交易',3],['协商',3],['营造',3],['好胜心',3],['胆量',2],['抗压力',2]]},
@@ -11900,9 +11942,9 @@ function birthLabel(p){
   return calendar(p.birth)+(hist.birthDetail?hist.birthDetail+'月'+(hist.birthDay?hist.birthDay+'日':''):'');
 }
 const badge=tier=>tier?`<span class="rarity ${RARITIES[tier].key}">${RARITIES[tier].key}</span>`:'';
-function cardGrade({tier,score},key=''){
-  const grade=RARITIES[tier].key;
-  return `<button type="button" class="rarity card-grade ${grade}" data-score-rank="${key}" aria-label="${grade} ${score}，查看卡片排名">${grade}<strong>${score}</strong></button>`;
+function cardGrade({tier,score,id},key=''){
+  const sleeping=id===LIANG_BO_RUI_ID,grade=sleeping?'sleeping':RARITIES[tier].key,gradeText=sleeping?'睡着的':grade;
+  return `<button type="button" class="rarity card-grade ${grade}" data-score-rank="${key}" aria-label="${gradeText} ${score}，查看卡片排名">${gradeText}<strong>${score}</strong></button>`;
 }
 const serial=p=>`<span class="serial">NO. ${String(p.id).padStart(11,'0')}</span>`;
 const views={home:byId('homeView'),result:byId('resultView'),binder:byId('binderView'),market:byId('marketView'),trophy:byId('trophyView')};
@@ -12074,12 +12116,12 @@ function renderPerson(p,source,animate=false){
   const ageApprox='';
   const origin=safe(p.nation||p.place)+(p.era?' · '+p.era:'');
   const role=p.role?' · '+safe(p.role):'';
-  const grade=RARITIES[p.tier].key;
-  cardStage.className='card-stage '+(p.tier<=3?'N':grade)+(reveal?'':' lit');
-  card.className=`card rarity-frame ${grade}${reveal?' hold':''}`;
+  const gradeClass=p.id===LIANG_BO_RUI_ID?'sleeping':RARITIES[p.tier].key,gradeText=p.id===LIANG_BO_RUI_ID?'睡着的':gradeClass;
+  cardStage.className='card-stage '+(p.id===LIANG_BO_RUI_ID?'sleeping':p.tier<=3?'N':gradeClass)+(reveal?'':' lit');
+  card.className=`card rarity-frame ${gradeClass}${reveal?' hold':''}`;
   renderCardStack(source==='home'&&revealTotal>1?revealTotal:0,reveal);
   card.innerHTML=`<div class="card-body">${[1,2,3].map(z=>`<i class="edge" style="--z:-${z}px"></i>`).join('')}${reveal&&p.tier>3?'<div class="card-back" aria-hidden="true"></div>':''}<div class="card-inner">${reveal&&p.tier===4?'<div class="foil-skin" aria-hidden="true"><i></i></div>':''}${p.tier===4?`<div class="ur-motes" aria-hidden="true">${UR_MOTES}</div>`:''}<div class="portrait"><canvas width="672" height="352" aria-hidden="true"></canvas><div class="portrait-meta">${serial(p)}</div></div>
-    <div class="record"><div class="record-content"><div class="name-row"><span class="rarity name-grade ${grade}">${grade}</span><h2 id="personName" tabindex="-1">${safe(nameOf(p))}</h2><span class="card-score" aria-label="${p.score} 分">${p.score}</span></div><p class="origin">${birthLabel(p)}出生 · ${origin}<br>${calendar(p.year)} · ${p.female?'女':'男'}${role}</p>
+    <div class="record"><div class="record-content"><div class="name-row"><span class="rarity name-grade ${gradeClass}">${gradeText}</span><h2 id="personName" tabindex="-1">${safe(nameOf(p))}</h2><span class="card-score" aria-label="${p.score} 分">${p.score}</span></div><p class="origin">${birthLabel(p)}出生 · ${origin}<br>${calendar(p.year)} · ${p.female?'女':'男'}${role}</p>
     <dl class="life"><div><dt>抽到时</dt><dd>${formatAge(p.age)}</dd></div><div><dt>还能活</dt><dd>${lifeKnown?ageApprox+formatRemaining(p.remaining):'—'}</dd></div><div class="life-span ${lifeTier?'rare-life '+lifeRarity:''}"><dt><button type="button" class="life-rank-trigger" data-life-rank aria-label="一生寿命，查看寿命排名">一生寿命${badge(lifeTier)}</button></dt><dd>${lifeKnown?ageApprox+formatAge(p.life):'未详'}</dd></div></dl>
     ${lifeKnown?`<div class="life-line ${lifeTier?lifeRarity:''}" role="progressbar" aria-label="已度过的寿命" aria-valuenow="${Math.round(100*p.age/p.life)}"><i style="width:${(100*p.age/p.life).toFixed(2)}%"></i></div>`: ''}
     ${p.wish?`<p class="wish"><b>此时的愿望</b>「${safe(p.wish)}」</p>`:''}
@@ -12405,11 +12447,16 @@ function parkPending(){ // set the pre-drawn pack aside, untouched, until the pl
 function createPending(){
   if(firstDrawAfterReload){
     firstDrawAfterReload=false;
-    const next={person:snapshot(identityOf(LIU_KUI_SHEN_ID),30*12),queue:save.drama.queue.slice()};
-    pending=next.person;
-    save.pending={cards:[personKey(pending)],queue:next.queue,wishId:pending.wishId,pack:save.currentPack};
-    save.pending.rest=drawPackRest(pending,next.queue,save.currentPack);
-    storeSave();counters();return;
+    const ownsLiu=save.keys.some(key=>Number(key.split(':')[0])===LIU_KUI_SHEN_ID);
+    const ownsLiang=save.keys.some(key=>Number(key.split(':')[0])===LIANG_BO_RUI_ID);
+    const specialId=!ownsLiu?LIU_KUI_SHEN_ID:!ownsLiang?LIANG_BO_RUI_ID:null;
+    if(specialId){
+      const next={person:snapshot(identityOf(specialId),30*12),queue:save.drama.queue.slice()};
+      pending=next.person;
+      save.pending={cards:[personKey(pending)],queue:next.queue,wishId:pending.wishId,pack:save.currentPack};
+      save.pending.rest=drawPackRest(pending,next.queue,save.currentPack);
+      storeSave();counters();return;
+    }
   }
   if(pending&&(save.pending?.pack??'base:1')!==save.currentPack)parkPending();
   if(pending)return;
@@ -13234,7 +13281,7 @@ function giftPicture(person,code,displayName=tr(nameOf(person))){
   g.textAlign='center';g.textBaseline='middle';
   g.shadowColor=light?'#00000055':'transparent';g.shadowBlur=light?6:0;g.shadowOffsetY=light?2:0;
   g.fillStyle=light?'#ffffff':'#231c3a';g.font=`800 40px ${F}`;g.fillText(displayName,GIFT_W/2,358,500);
-  g.font=`900 30px ${F}`;g.fillText(`${RARITIES[tier].key} · ${person.score}`,GIFT_W/2,408);
+  g.font=`900 30px ${F}`;g.fillText(`${person.id===LIANG_BO_RUI_ID?'睡着的':RARITIES[tier].key} · ${person.score}`,GIFT_W/2,408);
   g.shadowColor='transparent';g.shadowBlur=0;g.shadowOffsetY=0;
   // the mark: a dark frame, then bits (dark = 1)
   const {x,y,cell,n}=MARK,size=cell*n;
