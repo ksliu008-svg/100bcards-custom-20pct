@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <meta name="theme-color" content="#07070d">
 <meta name="description" content="Open card packs and discover people from across human history.">
-<title>1 in 100 Billion · 20% × 5 Custom</title>
+<title>1 in 100 Billion · Dynamic Rates</title>
 <!--
 Noto Sans CJK font subset — Copyright 2010-2012, Google Corporation.
 
@@ -1241,7 +1241,11 @@ html.tab-layout #frame>main>section:not(#homeView){flex-shrink:0;padding-top:12p
 </style>
 
 
-</head>
+<style>
+.market-free{display:none!important}
+.offer.locked{opacity:.52;filter:grayscale(.35);animation:none}
+.offer.locked .claim{background:#ffffff1f!important;color:#ffffff8c!important;box-shadow:none!important}
+</style></head>
 <body>
 <canvas id="sky" aria-hidden="true"></canvas>
 <div class="dim" id="dim" aria-hidden="true"></div>
@@ -8875,7 +8879,7 @@ function rollBirthGroup(rng=Math.random){
   return weighted(BIRTH_GROUP_WEIGHTS,rng);
 }
 
-const BASE_CARD_WEIGHTS=[1,1,1,1,1];
+const BASE_CARD_WEIGHTS=[1000,500,100,10,1];
 // Pack kinds: continent packs only hold people born there; the rare pack never holds N.
 // two thirds N; the rest keep their usual proportions
 const NAME_PACK_WEIGHTS=[2*BASE_CARD_WEIGHTS.slice(1).reduce((a,b)=>a+b,0),...BASE_CARD_WEIGHTS.slice(1)];
@@ -8986,7 +8990,10 @@ function packTiers(key){
     kind.weights.flatMap((weight,tier)=>weight?[RARITIES[tier].key]:[]);
 }
 function rollCardTier(weights=BASE_CARD_WEIGHTS,rng=Math.random){
-  return Math.min(4,Math.floor(rng()*5));
+  let allowed=weights.map((weight,tier)=>weight>0?tier:-1).filter(tier=>tier>=0);
+  if(allowed.length===1&&allowed[0]===3)allowed=[3,4];
+  if(!allowed.length)allowed=[0,1,2,3,4];
+  return fortuneTier(allowed,rng);
 }
 function inverseRankMultiplier(value){
   let coefficient=0n,nextCoefficient=1n,divisor=TOTAL_BIG,nextDivisor=value;
@@ -9029,7 +9036,10 @@ function drawFamousPack(kind,rng=Math.random){
     });
   }
   const {ur,regular}=FAMOUS_PACK_POOLS.get(kind);
-  const uniformTier=Math.floor(rng()*5); const tierPool=famousPackPool([uniformTier],kind.groups); const pool=tierPool.length?tierPool:regular;
+  const allowed=kind.shelf==='gold'?[3,4]:[1,2,3,4];
+  const tier=fortuneTier(allowed,rng);
+  let pool=tier===4?ur:famousPackPool([tier],kind.groups);
+  if(!pool.length)pool=famousPackPool(kind.shelf==='gold'?[3,4]:[1,2,3,4],kind.groups);
   // Choose a person first, then an age from that person's eligible age ranges.
   const {identity,ages,months}=pool[Math.floor(rng()*pool.length)];
   let offset=Math.floor(rng()*months);
@@ -9531,31 +9541,47 @@ function storeSave(){
   try{localStorage.setItem(STORE,JSON.stringify(save));storageIssue=false;}
   catch{storageIssue=true;}
 }
-const LEVEL_START=[40000,10000,400,20,1],LEVEL_FULL=BASE_CARD_WEIGHTS.slice(),LEVEL_REFERENCE=100,LEVEL_CELLS=10,LEVEL_CHARGE=[1,2,5,10,50];
-function originalLevelWeights(lv){
-  const k=.045,t=(1-Math.exp(-k*(lv-1)))/(1-Math.exp(-k*(LEVEL_REFERENCE-1)));
-  return LEVEL_START.map((a,i)=>a**(1-t)*LEVEL_FULL[i]**t);
+const LEVEL_REFERENCE=100,LEVEL_CELLS=10,LEVEL_CHARGE=[1,2,5,10,50];
+const ORIGINAL_RATES=[40000,10000,400,20,1].map(weight=>weight/50421);
+const RATE_ANCHORS=[
+  {lv:1,rates:ORIGINAL_RATES},
+  {lv:10,rates:[.68,.23,.07,.017,.003]},
+  {lv:25,rates:[.50,.27,.15,.06,.02]},
+  {lv:50,rates:[.28,.28,.23,.11,.10]},
+  {lv:75,rates:[.17,.23,.27,.20,.13]},
+  {lv:100,rates:[.10,.20,.28,.24,.18]},
+  {lv:150,rates:[.06,.17,.29,.26,.22]},
+  {lv:250,rates:[.04,.15,.29,.28,.24]},
+];
+function fortuneRates(value){
+  const lv=Math.max(1,Number(value)||1);
+  if(lv<=RATE_ANCHORS[0].lv)return ORIGINAL_RATES.slice();
+  for(let i=1;i<RATE_ANCHORS.length;i++){
+    const next=RATE_ANCHORS[i];
+    if(lv<=next.lv){
+      const prev=RATE_ANCHORS[i-1],t=(lv-prev.lv)/(next.lv-prev.lv);
+      return prev.rates.map((rate,index)=>rate+(next.rates[index]-rate)*t);
+    }
+  }
+  return RATE_ANCHORS.at(-1).rates.slice();
 }
-function weightShares(weights){
-  const total=weights.reduce((sum,w)=>sum+w,0);
-  return weights.map(w=>w/total);
+function fortuneTier(allowed=[0,1,2,3,4],rng=Math.random){
+  const rates=fortuneRates(save.level.lv);
+  const pool=[...new Set(allowed)].filter(tier=>Number.isInteger(tier)&&tier>=0&&tier<=4);
+  const eligible=pool.length?pool:[0,1,2,3,4];
+  const total=eligible.reduce((sum,tier)=>sum+rates[tier],0);
+  let ticket=rng()*total;
+  for(const tier of eligible){
+    if((ticket-=rates[tier])<0)return tier;
+  }
+  return eligible.at(-1);
 }
-const LEVEL_REFERENCE_SHARES=weightShares(LEVEL_FULL);
-const LEVEL_NEXT_SHARES=weightShares(originalLevelWeights(LEVEL_REFERENCE+1));
-// Keep the original first step past 100, then taper toward each target.
-const HIGH_LEVEL_CURVES=[.10,.01,.001].map((target,i)=>{
-  const tier=i+2,start=LEVEL_REFERENCE_SHARES[tier],gap=target-start;
-  const rate=Math.log1p(-(LEVEL_NEXT_SHARES[tier]-start)/gap);
-  return {start,gap,rate};
-});
 function levelWeights(lv){
-  const weights=originalLevelWeights(lv),extra=lv-LEVEL_REFERENCE;
-  if(extra<=0)return weights;
-  const rare=weightShares(weights)[1];
-  const high=HIGH_LEVEL_CURVES.map(({start,gap,rate})=>start-gap*Math.expm1(rate*extra));
-  return [1-rare-high.reduce((sum,p)=>sum+p,0),rare,...high];
+  return fortuneRates(lv).map(rate=>rate*100000);
 }
-function applyLevel(){BASE_CARD_WEIGHTS.splice(0,5,...levelWeights(save.level.lv));}
+function applyLevel(){
+  BASE_CARD_WEIGHTS.splice(0,5,...levelWeights(save.level.lv));
+}
 save.level??={lv:1,charge:0};
 applyLevel();
 
@@ -11740,7 +11766,7 @@ function endCeremony(){
 }
 function cardCenter(){const r=card.getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2,r];}
 const ctaRow=document.querySelector('.cta-row');
-const REVEAL_DONE=[650,1250,2600,4700,7000];
+const REVEAL_DONE=[650,650,650,4700,7000];
 function ceremony(person){
   const tier=person.tier,colors=TIER_COLORS[tier],at=(ms,run)=>revealTimers.push(setTimeout(run,ms));
   at(REVEAL_DONE[tier],()=>{ctaRow.classList.remove('waiting');if(!revealQueue.length)checkTrophies();});
@@ -11753,8 +11779,7 @@ function ceremony(person){
   const big=Math.max(innerWidth,innerHeight);
   if(tier===0){present();sfx('reveal',0);return;}
   if(tier===1){
-    present();sfx('flip');
-    at(620,()=>{sfx('reveal',1);const [x,y,r]=cardCenter();ripples(x,y,colors,2,big*.55,1.7,.32);floatDots(x,y,1,24,r.width*.8);});
+    present();sfx('reveal',1);
     return;
   }
   const rise=(bandColors,soft)=>{ // the old SSR build-up, now used for SR
@@ -11767,7 +11792,7 @@ function ceremony(person){
     for(const d of [2100,2300,2520,2800,3080])at(d,()=>sfx('bloop',tier));
     at(5400,()=>dimTo(0));
   };
-  if(tier===2){rise([['#efe4ff','#b98cff','#8b4dff','#efe4ff'],['#fbf6ff','#d9c2ff','#fbf6ff']],true);return;}
+  if(tier===2){present();sfx('reveal',2);return;}
   const splash=(text,cls)=>{urSplash.querySelector('b').textContent=text;urSplash.className='ur-splash '+cls;void urSplash.offsetWidth;at(380,()=>urSplash.classList.add('go'));};
   if(tier===3){ // the old UR ceremony, in gold
     dimTo(.7);sfx('urIntro');
@@ -12019,7 +12044,7 @@ function renderPerson(p,source,animate=false){
   cardStage.className='card-stage '+grade+(reveal?'':' lit');
   card.className=`card rarity-frame ${grade}${reveal?' hold':''}`;
   renderCardStack(source==='home'&&revealTotal>1?revealTotal:0,reveal);
-  card.innerHTML=`<div class="card-body">${[1,2,3].map(z=>`<i class="edge" style="--z:-${z}px"></i>`).join('')}${reveal&&p.tier?'<div class="card-back" aria-hidden="true"></div>':''}<div class="card-inner">${reveal&&p.tier===4?'<div class="foil-skin" aria-hidden="true"><i></i></div>':''}${p.tier===3?`<div class="twinkles" aria-hidden="true">${'<i></i>'.repeat(11)}</div>`:''}${p.tier===4?`<div class="ur-motes" aria-hidden="true">${UR_MOTES}</div>`:''}<div class="portrait"><canvas width="672" height="352" aria-hidden="true"></canvas><div class="portrait-meta">${serial(p)}</div></div>
+  card.innerHTML=`<div class="card-body">${[1,2,3].map(z=>`<i class="edge" style="--z:-${z}px"></i>`).join('')}${reveal&&p.tier>2?'<div class="card-back" aria-hidden="true"></div>':''}<div class="card-inner">${reveal&&p.tier===4?'<div class="foil-skin" aria-hidden="true"><i></i></div>':''}${p.tier===3?`<div class="twinkles" aria-hidden="true">${'<i></i>'.repeat(11)}</div>`:''}${p.tier===4?`<div class="ur-motes" aria-hidden="true">${UR_MOTES}</div>`:''}<div class="portrait"><canvas width="672" height="352" aria-hidden="true"></canvas><div class="portrait-meta">${serial(p)}</div></div>
     <div class="record"><div class="record-content"><div class="name-row"><span class="rarity name-grade ${grade}">${grade}</span><h2 id="personName" tabindex="-1">${safe(nameOf(p))}</h2><span class="card-score" aria-label="${p.score} 分">${p.score}</span></div><p class="origin">${birthLabel(p)}出生 · ${origin}<br>${calendar(p.year)} · ${p.female?'女':'男'}${role}</p>
     <dl class="life"><div><dt>抽到时</dt><dd>${formatAge(p.age)}</dd></div><div><dt>还能活</dt><dd>${lifeKnown?ageApprox+formatRemaining(p.remaining):'—'}</dd></div><div class="life-span ${lifeTier?'rare-life '+lifeRarity:''}"><dt><button type="button" class="life-rank-trigger" data-life-rank aria-label="一生寿命，查看寿命排名">一生寿命${badge(lifeTier)}</button></dt><dd>${lifeKnown?ageApprox+formatAge(p.life):'未详'}</dd></div></dl>
     ${lifeKnown?`<div class="life-line ${lifeTier?lifeRarity:''}" role="progressbar" aria-label="已度过的寿命" aria-valuenow="${Math.round(100*p.age/p.life)}"><i style="width:${(100*p.age/p.life).toFixed(2)}%"></i></div>`: ''}
@@ -12196,7 +12221,7 @@ function drawFromPack(key,state=save.drama,lv=save.level.lv){
   const keepUR=weights!==baseWeights;
   if(kind.filter)return {person:availableWish(drawFiltered(kind,weights,lv,keepUR),new Set(save.wishHistory)),queue:state.queue.slice()};
   const recentNames=new Set(save.keys.slice(-99).map(item=>identityOf(Number(item.split(':')[0])).name));
-  if(false&&!save.draws&&!save.keys.length){ // a new player's very first card is always an N
+  if(!save.draws&&!save.keys.length){ // a new player's very first card is always an N
     for(let i=0;i<12;i++){const first=drawDramaticPack(state,save.wishHistory,[1,0,0,0,0],recentNames,new Set(),kind.groups);if(first.person.tier===0)return first;}
   }
   const got=drawDramaticPack(state,save.wishHistory,weights,recentNames,ownedHistoricalStages(save.keys),kind.groups,keepUR);
@@ -12951,6 +12976,8 @@ let marketRefreshTimer=0;
 function renderMarket(){
   clearInterval(marketRefreshTimer);
   const grid=byId('marketGrid');
+  const free=byId('marketFree');
+  if(free){free.hidden=true;free.replaceChildren();}
   grid.querySelectorAll('canvas').forEach(unmountMiniPack);
   const market=marketState();
   const timer=byId('marketTimer');
@@ -12966,13 +12993,14 @@ function renderMarket(){
       renderMarket();
     }
   };
-  let offerIndex=0;
-  grid.innerHTML=marketSections().map(group=>`<h3 class="market-group">${tr(group.title)}<span>${group.keys.length}</span></h3><div class="market-row">${group.keys.map(key=>{
-    const offer=marketOfferKey(key),kind=packKind(key),index=offerIndex++;
+  grid.innerHTML=market.offers.map((offer,index)=>{
+    const kind=packKind(offer);
     const claimed=market.claimed.includes(index);
-    return `<div class="offer shelf-${shelfOf(key)}${kind.famous?' famous-offer':''}${claimed?' taken':''}"><div class="offer-pack"><canvas data-mini="${offer}" aria-hidden="true"></canvas></div><div class="offer-name">${kind.name}<span>×${packCards(offer)}</span></div><button type="button" class="claim" data-market="${offer}" data-market-index="${index}" ${claimed?'disabled':''}>${claimed?'已领取':tr('领取')}</button></div>`;
-  }).join('')}</div>`).join('');
-  grid.querySelectorAll('[data-mini]').forEach((canvas,i)=>mountMiniPack(canvas,canvas.dataset.mini,i*1.3,i%2?.06:-.06));
+    const locked=kind.shelf==='gold'&&goldTaken(market);
+    const disabled=claimed||locked;
+    return `<div class="offer shelf-${shelfOf(offer)}${kind.famous?' famous-offer':''}${claimed?' taken':''}${locked?' locked':''}" style="--i:${index}"><div class="offer-pack"><canvas data-mini="${offer}" aria-hidden="true"></canvas></div><div class="offer-name">${kind.name}<span>×${packCards(offer)}</span></div><button type="button" class="claim" data-market="${offer}" data-market-index="${index}" ${disabled?'disabled':''}>${locked?'等级不足':claimed?'已领取':tr('领取')}</button></div>`;
+  }).join('');
+  grid.querySelectorAll('[data-mini]').forEach((canvas,index)=>mountMiniPack(canvas,canvas.dataset.mini,index*1.3,index%2?.06:-.06));
   clock();
   marketRefreshTimer=setInterval(clock,1000);
   updateMarketDot();
@@ -12994,10 +13022,13 @@ byId('marketView').addEventListener('click',event=>{
   if(!button)return;
   const index=Number(button.dataset.marketIndex);
   const market=marketState();
-  if(!Number.isInteger(index)||market.claimed.includes(index))return;
+  const key=market.offers[index];
+  if(!Number.isInteger(index)||!key||key!==button.dataset.market||market.claimed.includes(index))return;
+  const kind=packKind(key);
+  if(kind.shelf==='gold'&&goldTaken(market))return;
   market.claimed.push(index);
+  if(kind.shelf==='gold')market.goldClaimLevel=save.level.lv;
   save.market=market;
-  const key=button.dataset.market;
   save.packs[key]=(save.packs[key]??0)+1;
   storeSave();sfx('claim');trophyBump('market');
   animateMarketClaim(button,SHELF_TIER[shelfOf(key)]??0);
@@ -13551,7 +13582,9 @@ function recoverChargeFx(){
   try{shownFromSave();renderLevel();checkTrophies();levelUpDialog();}catch(e){console.warn('Level visual recovery interrupted',e);}
 }
 function oddsPct(weights,i){
-  return '20.0000%';
+  const p=100*weights[i]/weights.reduce((a,b)=>a+b,0);
+  const rounded=p.toFixed(4);
+  return p>0&&rounded==='0.0000'?'&lt;0.0001%':rounded+'%';
 }
 // the level-up window: where the player was, where they are, and what each rarity's odds became
 let levelFrom=null,levelSoon=null,levelDialogFrom=null,levelDialogTo=null;
@@ -13579,7 +13612,7 @@ levelDialog.addEventListener('click',event=>{
 function showOdds(){
   const weights=levelWeights(save.level.lv);
   sfx('nav');
-  openDialog('抽卡几率',`<p class="odds-sub">五个稀有度固定均为 20%</p><div class="odds">${RARITIES.map((r,i)=>`<div class="odds-row"><span class="rarity ${r.key}">${r.key}</span><b>${oddsPct(weights,i)}</b></div>`).join('')}</div><p class="odds-note">注意：清理浏览器记录可能会导致游戏进度丢失！</p>`);
+  openDialog('抽卡几率',`<p class="odds-sub">升级后提升</p><div class="odds">${RARITIES.map((r,i)=>`<div class="odds-row"><span class="rarity ${r.key}">${r.key}</span><b>${oddsPct(weights,i)}</b></div>`).join('')}</div><p class="odds-note">注意：清理浏览器记录可能会导致游戏进度丢失！</p>`);
 }
 byId('levelInfo').addEventListener('click',showOdds);
 renderLevel();
