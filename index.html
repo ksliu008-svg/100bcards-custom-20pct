@@ -6485,7 +6485,30 @@ function baseIdentityOf(id){
 }
 const CHIANG_ROLES=[[1906,'学生'],[1911,'军人'],[1924,'军校校长'],[1926,'统帅'],[1928,'国民政府主席'],[1937,'统帅'],[1943,'国民政府主席'],[1948,'总统']];
 const WU_ZETIAN_ROLES=[[637,'才人'],[649,'尼姑'],[652,'昭仪'],[655,'皇后'],[684,'皇太后'],[690,'皇帝']];
+const LIU_KUI_SHEN_ID=98765432101;
+const LIU_TALENT_NAMES=[
+  '算术','几何','逻辑推理','数量直觉','抽象思维','数字记忆','心算','数据分析','测量','建模',
+  '写作','诗歌','讲故事','词汇量','语法感','口才','长期记忆','想象力','审美力','书法','创意联想','文献整理'
+];
+function liuKuiShenCard(identity){
+  const age=30*12,life=120*12;
+  const attributes=ATTRIBUTES.map(({name})=>({
+    name,rank:0,scoreRank:0,score:999,tier:4,basis:'刘奎伸特殊卡',source:null
+  }));
+  const tags=LIU_TALENT_NAMES.map(name=>({
+    i:ABILITY_INDEX_BY_NAME.get(name),rank:0,tier:4,fromAge:0
+  })).filter(tag=>Number.isInteger(tag.i));
+  return {
+    ...identity,id:LIU_KUI_SHEN_ID,name:'刘奎伸',female:false,
+    birth:1996,month:0,birthMonth:1996*12,maxAge:life,life,
+    nation:'中国',place:'',profile:identity.profile??'chinaModern',
+    historical:null,era:'现代',year:2026,age,remaining:life-age,
+    role:'第 0 名 · 数学家、文学家',wish:'希望把数学的秩序与文学的美感留给所有人',
+    wishKind:'famous',wishId:0,attributes,tags,x:0,score:999,tier:4,art:'modern'
+  };
+}
 function snapshot(identity,age){
+  if(identity?.id===LIU_KUI_SHEN_ID)return liuKuiShenCard(identity);
   const {id,birth,month,profile,life}=identity;
   const year=birth+Math.floor((month+age)/12);
   const historical=identity.historical;
@@ -6505,6 +6528,7 @@ function snapshot(identity,age){
 }
 // A few hand-made cards: fixed age, rarity UR, chosen talents. Two of them are prehistoric people with oddly familiar names.
 const SPECIAL_PEOPLE={
+  [98765432101]:{name:'刘奎伸',female:false,age:30*12,life:120*12,role:'数学家、文学家'},
   11451419198:{age:288,life:61*12,role:'说书人',attr:[88,96,118,152,128,92],tags:[['讲故事',4],['舞蹈',4],['歌唱',3],['运动模仿',3],['感染力',3],['口音模仿',2],['情绪感知',2],['幽默感',2]]},
   1635859085:{name:'埃伦·里福·马斯可',latin:'Elun Reef Musko',female:false,age:480,life:83*12,role:'制石人',attr:[72,166,58,171,62,124],tags:[['好奇心',4],['创意联想',4],['胆量',3],['毅力',3],['投掷准度',3],['制器',3],['抽象思维',2],['好胜心',2],['工作记忆',2]]},
   4469487301:{name:'唐纳多·约翰·特朗朴',latin:'Donuld Jon Trumpp',female:false,age:840,life:96*12,role:'交换货物的行商',attr:[96,118,104,176,74,142],tags:[['口才',4],['说服力',4],['感染力',3],['交易',3],['协商',3],['营造',3],['好胜心',3],['胆量',2],['抗压力',2]]},
@@ -11892,7 +11916,7 @@ function keyTier(key){
   return tierOfKey.get(key);
 }
 const savedPending=()=>save.pending?applyWish(loadPerson(save.pending.cards[0]),save.pending.wishId):null;
-let pending=savedPending(),revealQueue=[],revealTotal=1;
+let pending=savedPending(),revealQueue=[],revealTotal=1,firstDrawAfterReload=true;
 let progress=0,tearFrame=0;
 const dragThreshold=6;
 let grip=null,clickBlocked=false;
@@ -12379,6 +12403,14 @@ function parkPending(){ // set the pre-drawn pack aside, untouched, until the pl
   (save.parked??={})[save.pending.pack??'base:1']=save.pending;pending=null;save.pending=null;
 }
 function createPending(){
+  if(firstDrawAfterReload){
+    firstDrawAfterReload=false;
+    const next={person:snapshot(identityOf(LIU_KUI_SHEN_ID),30*12),queue:save.drama.queue.slice()};
+    pending=next.person;
+    save.pending={cards:[personKey(pending)],queue:next.queue,wishId:pending.wishId,pack:save.currentPack};
+    save.pending.rest=drawPackRest(pending,next.queue,save.currentPack);
+    storeSave();counters();return;
+  }
   if(pending&&(save.pending?.pack??'base:1')!==save.currentPack)parkPending();
   if(pending)return;
   const parked=save.parked?.[save.currentPack];
@@ -12666,6 +12698,10 @@ function placementDetails(title,tier,value,placement){
 }
 function cardScoreDetails(person){
   if(!person)return;
+  if(person.id===LIU_KUI_SHEN_ID){
+    openDialog('卡片排名',rankPanel(4,'999 分',`第 0 名 / ${number(TOTAL)} 人`));
+    return;
+  }
   placementDetails('卡片排名',person.tier,`${person.score} 分`,scorePlacement(person.score));
 }
 function lifeDetails(person){
