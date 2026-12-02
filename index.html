@@ -6582,20 +6582,21 @@ const SPECIAL_PEOPLE={
   4469487301:{name:'唐纳多·约翰·特朗朴',latin:'Donuld Jon Trumpp',female:false,age:840,life:96*12,role:'交换货物的行商',attr:[96,118,104,176,74,142],tags:[['口才',4],['说服力',4],['感染力',3],['交易',3],['协商',3],['营造',3],['好胜心',3],['胆量',2],['抗压力',2]]},
 };
 for(const sp of Object.values(SPECIAL_PEOPLE))if(sp.latin)NAME_LATIN.set(sp.name,sp.latin);
-for(const id of Object.keys(SPECIAL_PEOPLE))CLASS16_IDS.add(Number(id));
 function drawClass16ForTier(tier,owned){
   if(tier!==0&&tier!==4)return null;
+  const ownedIds=new Set([...(owned??[])].map(key=>Number(String(key).split(':')[0])));
   for(const id of CLASS16_IDS){
+    if(ownedIds.has(id))continue;
     for(let attempt=0;attempt<6;attempt++){
       const person=drawSnapshot(identityOf(id));
-      if(person.tier===tier&&!owned?.has(personKey(person)))return person;
+      if(person.tier===tier)return person;
     }
   }
   return null;
 }
 function identityOf(id){
   const base=baseIdentityOf(id),sp=SPECIAL_PEOPLE[id];
-  return sp?{...base,class16:true,...(sp.name?{name:sp.name}:{}),...(sp.female!==undefined?{female:sp.female}:{}),life:sp.life,maxAge:sp.life}:base;
+  return sp?{...base,class16:CLASS16_IDS.has(Number(id)),...(sp.name?{name:sp.name}:{}),...(sp.female!==undefined?{female:sp.female}:{}),life:sp.life,maxAge:sp.life}:base;
 }
 function specialSnapshot(p){
   const sp=SPECIAL_PEOPLE[p.id];if(!sp)return p;
@@ -9130,7 +9131,7 @@ function drawFamousPack(kind,rng=Math.random){
   const {ur,regular}=FAMOUS_PACK_POOLS.get(kind);
   const allowed=kind.shelf==='gold'?[3,4]:[1,2,3,4];
   const tier=fortuneTier(allowed,rng);
-  const class16=drawClass16ForTier(tier);
+  const class16=drawClass16ForTier(tier,new Set(save.keys));
   if(class16&&rng()<.2)return class16;
   let pool=tier===4?ur:famousPackPool([tier],kind.groups);
   if(!pool.length)pool=famousPackPool(kind.shelf==='gold'?[3,4]:[1,2,3,4],kind.groups);
